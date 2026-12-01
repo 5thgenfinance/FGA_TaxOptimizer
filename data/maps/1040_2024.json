@@ -8,6 +8,7 @@
     {"input": "inpTaxableInterest", "line": "2b", "mode": "label_amount"},
     {"input": "inpQualifiedDividends", "line": "3a", "mode": "label_amount"},
     {"input": "inpOrdinaryDividends", "line": "3b", "mode": "label_amount"},
+    {"input": "inpIRAConversion", "line": "4b", "mode": "label_amount", "note": "IRA distributions, taxable amount. The app also computes an RMD from the prior year-end balance; set that balance to 0 if line 4b already includes the RMD."},
     {"input": "inpSocialSecurityBenefits", "line": "6a", "mode": "label_amount"},
     {"input": "inpAdditionalIncome", "line": "8", "mode": "label_amount", "note": "Schedule 1 line 10 income"},
     {"input": "inpShortTermCapitalGainLoss", "line": "7", "page_contains": "SCHEDULE D", "mode": "row_start", "row_regex": "^7\\s+Net short-term"},
@@ -18,7 +19,6 @@
   ],
   "info": [
     {"key": "tax_exempt_interest", "line": "2a"},
-    {"key": "ira_taxable", "line": "4b"},
     {"key": "pension_taxable", "line": "5b"},
     {"key": "ss_taxable", "line": "6b"},
     {"key": "capital_gain_form", "line": "7"}
