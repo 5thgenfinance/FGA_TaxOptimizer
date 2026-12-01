@@ -26,7 +26,7 @@ Adds tax year 2025, import from a filed Form 1040 or 1040-SR, two new inputs, an
 ### Changed
 - The PDF button moved from the Results view to the header band. The PDF is built once per set of inputs and cached, so moving a What-if slider does not rebuild it. If the inputs cannot be calculated the button is not shown.
 - The tabs became header buttons (see Added).
-- What-if: each lever's two curves and its slider now fill the column (they were 60% wide) and share one width. The slider's track is offset to match the plot area, so the handle sits under the dotted marker at the same position on both curves. The 'Tax on next $' curve now has the dotted marker too, is 20 px taller (130 px), and its axis includes negative rates, so the dip where extra deductions save tax is visible. The slider's left end is 28 px right of the chart's left edge so it sits under the $0 label.
+- What-if: each lever's two curves and its slider now fill the column (they were 60% wide) and share one width. The slider's track is offset to match the plot area, so the handle sits under the dotted marker at the same position on both curves. The 'Tax on next $' curve now has the dotted marker too, is taller (180 px), and its axis includes negative rates, so the dip where extra deductions save tax is visible. The slider's left end is 28 px right of the chart's left edge so it sits under the $0 label.
 - The table tests now expect supported years 2025, 2026 and 2027 and nine AMT and NIIT rows. The unsupported-year test uses 2024.
 
 ### Fixed
