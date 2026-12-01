@@ -64,6 +64,7 @@ def sections(r: TaxResult) -> list[tuple[str, list[tuple[str, str]]]]:
         ("Income", [
             ("Required minimum distribution", fmt_money(r.rmd)),
             ("Taxable Social Security", fmt_money(r.taxable_social_security)),
+            ("Adjustments to income", fmt_money(r.adjustments)),
             ("Adjusted gross income", fmt_money(r.agi)),
             ("Ordinary income", fmt_money(r.ordinary_income)),
             ("Preferential income (LTCG + qualified dividends)", fmt_money(r.preferential_subtotal)),
@@ -79,6 +80,7 @@ def sections(r: TaxResult) -> list[tuple[str, list[tuple[str, str]]]]:
             ("Ordinary income tax", fmt_money(r.ordinary_tax)),
             ("Long-term capital gains tax", fmt_money(r.ltcg_tax)),
             ("Regular tax", fmt_money(r.regular_tax)),
+            ("Nonrefundable credits applied", fmt_money(r.credits_applied)),
             ("Net investment income", fmt_money(r.net_investment_income)),
             ("NIIT threshold", fmt_money(r.niit_threshold)),
             ("Net investment income tax", fmt_money(r.niit)),

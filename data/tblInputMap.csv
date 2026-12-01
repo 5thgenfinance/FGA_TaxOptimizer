@@ -20,3 +20,5 @@ Order,Name,Cell,Type,Field,Label,Group
 19,inpAMTOtherPreferences,J38,money,amt_other_preferences,AMT other preferences,AMT
 20,inpTaxWithheld,C42,money,tax_withheld,Tax withheld,Payments
 21,inpAdditionalTax,C43,money,additional_tax,Additional tax paid,Payments
+22,inpAdjustmentsToIncome,Z101,money,adjustments_to_income,Adjustments to income (Schedule 1),Deductions
+23,inpNonrefundableCredits,Z102,money,nonrefundable_credits,Nonrefundable credits (Form 1040 line 21),Credits

@@ -43,10 +43,12 @@ Amounts are in dollars, with no dollar signs or commas needed. Enter a loss as a
 | Other income | Wages and tips | Before tax (W-2 box 1). |
 | Deductions | Gifts and Schedule A deductions | Itemized deductions including charitable gifts. The larger of this and the standard deduction is used, within a limit of 60% of AGI. |
 | Deductions | Qualified business income | Added to the Schedule A amount in the deduction test, as in the Excel workbook. Its intended meaning is an open question; leave at 0 unless you know how you want it treated. |
+| Deductions | Adjustments to income (Schedule 1) | Adjustments from Schedule 1 (Form 1040 line 10), such as an HSA deduction. Subtracted to reach AGI. Leave at 0 if none. |
 | AMT | Schedule A state, local and property taxes | Optional. Tick the box to enter it. Used for the AMT addback, capped at the year's SALT cap. Unticked counts as zero. |
 | AMT | AMT other preferences | Other AMT adjustments (Form 6251). Leave at 0 if none. |
 | Payments | Tax withheld | Federal tax already withheld. |
 | Payments | Additional tax paid | Other payments such as quarterly estimates. Added to tax withheld. |
+| Credits | Nonrefundable credits (Form 1040 line 21) | Child tax credit, foreign tax credit and similar credits. They reduce regular tax and AMT, never below zero, and do not reduce the NIIT. |
 
 ## 5. Importing and exporting a scenario
 ### Export
@@ -63,6 +65,7 @@ You can upload the TaxRetirementOptimizer workbook (.xlsx or .xlsm) directly. Th
 - If a named range is missing, the app reads the fixed cell address and lists those inputs. Check them.
 - The report title comes from the file name (underscores become spaces) unless the workbook's version sheet has a title in B12. Edit it as you like.
 - Only the sheet named TaxSheetSingle is read. Old .xls files and password-protected files are not supported.
+- Adjustments to income and Nonrefundable credits have no cells in the workbook, so they read as blank (0) after an Excel upload.
 
 ## 6. Reading the results
 The **Results** tab opens with two rows of headline figures:
@@ -89,6 +92,7 @@ Turn on legacy mode and you should see total tax of about $22,559, an amount due
 - Supported years are those listed in the Tax year box, currently 2026 and 2027.
 - Married filing separately is not supported.
 - There is no input for tax-exempt interest, so provisional income for Social Security is understated if the client has any.
+- Only nonrefundable credits are modeled. Refundable credits, such as the additional child tax credit, can be entered under Additional tax paid.
 - RMD factors cover ages 72 to 120.
 - The 2027 SALT cap is derived from the statute and is flagged in the project plan for verification.
 - Do not enter real client identifiers or account details in the hosted app until access control has been decided (PROJECT_PLAN.md section 11).
