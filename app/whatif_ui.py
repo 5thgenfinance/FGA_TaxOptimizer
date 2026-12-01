@@ -2,7 +2,7 @@
 
 The plot area of both curves runs from CHART_LEFT px (after the y-axis) to CHART_RIGHT px short of the
 right edge. The slider's track is inset by the same amounts, so the handle sits under the dotted line.
-Tune the three pixel constants below if the handle is a few pixels off at either end.
+Tune the pixel constants below if the handle is a few pixels off at either end.
 
 Streamlit, Altair and pandas are imported inside the functions, so the constants and css() are testable
 without them.
@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from app import curves, whatif
 
-CONTROL_WIDTH = "60%"  # the two curves and the slider of a lever share one container this wide
+CONTROL_WIDTH = "100%"  # the curves and slider of a lever fill their column; use e.g. "80%" to narrow them
 CHART_LEFT = 116       # px reserved for the y-axis (above what the labels need, so it is exact on both curves)
 CHART_RIGHT = 16       # px of space after the plot area
 SLIDER_INSET = 4       # px the slider's track starts inside its own box; subtracted so the track matches the plot
