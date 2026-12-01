@@ -7,8 +7,8 @@ from html import escape
 
 import streamlit as st
 
-from app import (auth_gate, branding, curves, excel_import, form_state, input_help, pdf_report, report, scenario_io,
-                 version as app_version, whatif)
+from app import (auth_gate, branding, curves, excel_import, form_state, input_help, pdf_report, report,
+                 return_panel, scenario_io, version as app_version, whatif)
 from app.calc.common import CalcError
 from app.calc.engine import compute
 from app.config import REPO_ROOT
@@ -110,6 +110,7 @@ def _handle_excel(raw: bytes, filename: str, tables) -> None:
 def _scenario_tools(tables) -> None:
     """Import and export of scenarios, plus options. Runs before the input widgets are
     created so that an import can set their values."""
+    return_panel.render(tables, _handle_import)
     with st.expander("Scenario: import / export"):
         uploaded = st.file_uploader("Import scenario (JSON or Excel template)", type=["json", "xlsx", "xlsm"],
                                     key="scenario_upload")
