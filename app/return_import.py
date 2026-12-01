@@ -12,12 +12,14 @@ import re
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 MAP_DIR = Path(__file__).resolve().parent.parent / "data" / "maps"
 AMOUNT = r"\(?-?\$?\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?\)?\.?|\(?-?\$?\d+(?:\.\d{1,2})?\)?\.?"
 SSN_RE = re.compile(r"\b\d{3}[- ]?\d{2}[- ]?\d{4}\b")
 SKIP_LINE = re.compile(r"^\d\s+(Line|Form|Rollover|QCD|PSO)\b")
+
+Progress = Callable[[float, str], None]
 
 
 class ReturnImportError(ValueError):
@@ -164,8 +166,7 @@ def extract_pages(pages: list[str], used_ocr: bool = False) -> Extraction:
         hit = find_amount(main_lines, line)
         if hit:
             out.printed[key] = hit[0]
-    for key, msg in (("ira_taxable", "IRA distributions (line 4b)"),
-                     ("pension_taxable", "pensions (line 5b)"),
+    for key, msg in (("pension_taxable", "pensions (line 5b)"),
                      ("tax_exempt_interest", "tax-exempt interest (line 2a)")):
         if out.info.get(key):
             out.warnings.append(f"{msg} has no calculator input; review before relying on AGI.")
@@ -175,22 +176,31 @@ def extract_pages(pages: list[str], used_ocr: bool = False) -> Extraction:
     return out
 
 
-def extract_pdf(data: bytes) -> Extraction:
+def extract_pdf(data: bytes, progress: Progress | None = None) -> Extraction:
+    """Read a PDF. ``progress(fraction, message)`` is called as pages are read, so a UI can show a bar."""
     import pdfplumber
 
+    report: Progress = progress or (lambda fraction, text: None)
     pages: list[str] = []
     ocr_needed: list[int] = []
+    report(0.02, "Opening the PDF...")
     with pdfplumber.open(io.BytesIO(data)) as pdf:
+        total = max(len(pdf.pages), 1)
         for i, page in enumerate(pdf.pages):
             text = page.extract_text() or ""
             pages.append(text)
             if len(text.strip()) < 40:
                 ocr_needed.append(i)
+            report(0.05 + 0.55 * (i + 1) / total, f"Reading page {i + 1} of {total}...")
     if ocr_needed:
         from app.ocr import ocr_pages
-        for i, text in ocr_pages(data, ocr_needed).items():
-            pages[i] = text
-    return extract_pages(pages, used_ocr=bool(ocr_needed))
+        for n, i in enumerate(ocr_needed, start=1):
+            pages[i] = ocr_pages(data, [i]).get(i, "")
+            report(0.6 + 0.3 * n / len(ocr_needed), f"Running OCR on page {i + 1} ({n} of {len(ocr_needed)})...")
+    report(0.95, "Finding the form lines...")
+    result = extract_pages(pages, used_ocr=bool(ocr_needed))
+    report(1.0, "Done")
+    return result
 
 
 def redact(text: str) -> str:
