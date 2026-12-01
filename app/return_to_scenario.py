@@ -1,4 +1,9 @@
-"""Convert a return Extraction into scenario JSON (schemaVersion 1.0) or a test-case JSON."""
+"""Convert a return Extraction into scenario JSON (schemaVersion 1.0) or a test-case JSON.
+
+Every input in tblInputMap is written. Money inputs the return does not provide are 0, not null.
+Tax year, filing status and the two dates are never zero-filled: a return does not contain them
+(or, for the spouse date, it is optional), so they stay null until the user supplies them.
+"""
 from __future__ import annotations
 
 import json
@@ -9,6 +14,7 @@ from typing import Any
 from app.return_import import Extraction
 
 SCHEMA_VERSION = "1.0"
+NOT_MONEY = frozenset({"inpTaxYear", "inpFilingStatus", "inpDateOfBirth", "inpSpouseDateOfBirth"})
 
 
 def _num(value: Decimal | None) -> Any:
@@ -17,14 +23,31 @@ def _num(value: Decimal | None) -> Any:
     return int(value) if value == value.to_integral_value() else float(value)
 
 
+def scenario_values(ex: Extraction, input_names: list[str],
+                    overrides: dict[str, Any] | None = None) -> dict[str, Any]:
+    values: dict[str, Any] = {"inpTaxYear": ex.tax_year}
+    values.update({k: _num(v.value) for k, v in ex.fields.items()})
+    values.update(overrides or {})
+    for name in input_names:
+        if name not in NOT_MONEY and values.get(name) is None:
+            values[name] = 0
+    return values
+
+
+def zero_filled(ex: Extraction, input_names: list[str],
+                overrides: dict[str, Any] | None = None) -> list[str]:
+    """Money inputs that were not on the return and were set to 0."""
+    supplied = {k for k, v in (overrides or {}).items() if v is not None}
+    return [n for n in input_names
+            if n not in NOT_MONEY and n not in ex.fields and n not in supplied]
+
+
 def to_scenario(ex: Extraction, input_names: list[str], title: str,
                 overrides: dict[str, Any] | None = None, now: datetime | None = None,
                 workbook_version: str = "") -> str:
     """``input_names`` must be the ordered Name column of data/tblInputMap.csv."""
     title = (title or "").strip() or f"Imported {ex.tax_year} Form {ex.form}"
-    values: dict[str, Any] = {"inpTaxYear": ex.tax_year}
-    values.update({k: _num(v.value) for k, v in ex.fields.items()})
-    values.update(overrides or {})
+    values = scenario_values(ex, input_names, overrides)
     payload = {
         "schemaVersion": SCHEMA_VERSION,
         "reportTitle": title[:200],
