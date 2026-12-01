@@ -1,7 +1,8 @@
 """Synthetic Form 1040 / 1040-SR sample returns for testing the importer. All people and amounts are fictitious.
 
-The tax, payment and refund figures are placeholders chosen to be internally consistent; they are not
-computed with IRS rules. Use these files to test reading, not tax calculation.
+Tax figures are computed with tests/sample_tax.py (federal regular tax, IRS Rev. Procs. for 2023-2025), and
+tests/test_sample_tax_accuracy.py re-derives every printed total from the components. They are still text
+mock-ups, not the official IRS forms, and must never be filed.
 
     python tests/sample_returns.py OUTPUT_DIR     # writes PDFs and matching expected JSON
 """
@@ -18,7 +19,6 @@ FAKE_SSN = "000-00-0000"
 
 
 def _a(value) -> str:
-    """Amount as printed by tax software: 1,200. ; blank when None; (2,000) for losses via a string."""
     if value is None:
         return ""
     if isinstance(value, str):
@@ -43,15 +43,16 @@ def main_pages(c: dict) -> list[list[str]]:
                  _row("11b Amount from line 11a (adjusted gross income) . . . . . . .", "11b", p["agi"])]
                 if new else
                 [_row("11 Subtract line 10 from line 9. This is your adjusted gross income . .", "11", p["agi"])])
+    line14 = p["ded"] + (p.get("qbi") or 0) + (p.get("senior") or 0)
     ded_rows = ([_row("12e Standard deduction or itemized deductions (from Schedule A) . . .", "12e", p["ded"]),
                  _row("13a Qualified business income deduction from Form 8995 or Form 8995-A .", "13a", p.get("qbi")),
-                 "13b Additional deductions from Schedule 1-A, line 38 . . . . . . 13b",
-                 _row("14 Add lines 12e, 13a, and 13b . . . . . . . . . . . . .", "14", p["ded"] + (p.get("qbi") or 0)),
+                 _row("13b Additional deductions from Schedule 1-A, line 38 . . . . . .", "13b", p.get("senior")),
+                 _row("14 Add lines 12e, 13a, and 13b . . . . . . . . . . . . .", "14", line14),
                  _row("15 Subtract line 14 from line 11b. If zero or less, enter -0-. This is your taxable income . .", "15", p["taxable"])]
                 if new else
                 [_row("12 Standard deduction or itemized deductions (from Schedule A) . . .", "12", p["ded"]),
                  _row("13 Qualified business income deduction from Form 8995 or Form 8995-A .", "13", p.get("qbi")),
-                 _row("14 Add lines 12 and 13 . . . . . . . . . . . . . . .", "14", p["ded"] + (p.get("qbi") or 0)),
+                 _row("14 Add lines 12 and 13 . . . . . . . . . . . . . . .", "14", line14),
                  _row("15 Subtract line 14 from line 11. If zero or less, enter -0-. This is your taxable income . .", "15", p["taxable"])])
     body = [f"Form {form} ({y}) Page 2",
             _row("1a Total amount from Form(s) W-2, box 1 (see instructions) . . . .", "1a", p.get("wages")),
@@ -82,7 +83,7 @@ def main_pages(c: dict) -> list[list[str]]:
 
 def schedule_d_page(c: dict) -> list[str]:
     s = c["sched_d"]
-    return [f"SCHEDULE D Capital Gains and Losses", f"(Form 1040) {c['year']} Attach to Form 1040 or 1040-SR.",
+    return ["SCHEDULE D Capital Gains and Losses", f"(Form 1040) {c['year']} Attach to Form 1040 or 1040-SR.",
             "7 Net short-term capital gain or (loss). Combine lines 1a through 6 in column (h). If you have any",
             f"long-term capital gains or losses, go to Part II below. Otherwise, go to Part III on the back . . . . 7 {_a(s['st'])}".rstrip(),
             "15 Net long-term capital gain or (loss). Combine lines 8a through 14 in column (h). Then, go to Part III",
@@ -90,16 +91,20 @@ def schedule_d_page(c: dict) -> list[str]:
             f"16 Combine lines 7 and 15 and enter the result . . . . . . . . . . . . . . 16 {_a(s['total'])}".rstrip()]
 
 
+def salt_cap(c: dict) -> int:
+    return 40000 if c["numbering"] == "2025" else 10000
+
+
 def schedule_a_page(c: dict) -> list[str]:
     s = c["sched_a"]
-    cap = "$40,000" if c["numbering"] == "2025" else "$10,000"
+    cap = f"${salt_cap(c):,}"
     return ["SCHEDULE A Itemized Deductions OMB No. 1545-0074", f"(Form 1040) Attach to Form 1040 or 1040-SR. {c['year']}",
             f"1 Medical and dental expenses (see instructions) . . . . . 1 {_a(s.get('med'))}".rstrip(),
             "5 State and local taxes (SALT).",
             f"c State and local personal property taxes . . . . . . . . 5c {_a(s.get('prop'))}".rstrip(),
             f"d Add lines 5a through 5c . . . . . . . . . . . . . 5d {_a(s['salt'])}".rstrip(),
             f"e Enter the smaller of line 5d or {cap} ($5,000 if married filing",
-            f"separately). . . . . . . . . . . . . . . . . . . 5e {_a(min(s['salt'], int(cap.strip('$').replace(',', ''))))}",
+            f"separately). . . . . . . . . . . . . . . . . . . 5e {_a(min(s['salt'], salt_cap(c)))}",
             f"8e Add lines 8a through 8c . . . . . . . . . . . . . 8e {_a(s.get('mort'))}".rstrip(),
             f"11 Gifts by cash or check. If you made any gift of $250 or more, see instructions . . . . . 11 {_a(s.get('gifts'))}".rstrip(),
             "17 Add the amounts in the far right column for lines 4 through 16. Also, enter this amount",
@@ -153,45 +158,51 @@ def build_scanned_pdf(c: dict, path) -> None:
 
 CASES = [
     {"name": "sample_1_2024_1040_single_wages", "year": 2024, "form": "1040", "numbering": "2024",
+     "status": "single", "aged": 0,
      "amounts": {"wages": 85000, "int": 1200, "qd": 500, "od": 900, "cg": 3000, "total_income": 90100, "agi": 90100,
-                 "ded": 14600, "taxable": 75500, "tax": 10000, "wh": 12000, "wh_w2": 12000, "pay": 12000, "over": 2000},
+                 "ded": 14600, "taxable": 75500, "tax": 11424, "wh": 12000, "wh_w2": 12000, "pay": 12000, "over": 576},
      "sched_d": {"st": "(500)", "lt": 3500, "total": 3000},
      "expected": {"inpWagesAndTips": 85000, "inpTaxableInterest": 1200, "inpQualifiedDividends": 500,
                   "inpOrdinaryDividends": 900, "inpShortTermCapitalGainLoss": -500, "inpLongTermCapitalGains": 3500,
                   "inpTaxWithheld": 12000},
      "absent": ["inpScheduleADeductions", "inpIRAConversion", "inpAdditionalTax"],
-     "printed": {"agi": 90100, "taxable_income": 75500, "total_tax": 10000}},
+     "printed": {"agi": 90100, "taxable_income": 75500, "total_tax": 11424}},
     {"name": "sample_2_2024_1040sr_mfj_retirees_itemizing", "year": 2024, "form": "1040-SR", "numbering": "2024",
+     "status": "mfj", "aged": 2,
      "amounts": {"int": 2000, "qd": 3000, "od": 4000, "ira_g": 40000, "ira_t": 40000, "ss_g": 36000, "ss_t": 30600,
-                 "cg": 12000, "total_income": 88600, "agi": 88600, "ded": 25000, "taxable": 63600, "tax": 7000,
-                 "wh": 5000, "wh_1099": 5000, "est": 4000, "pay": 9000, "over": 2000},
+                 "cg": 12000, "total_income": 88600, "agi": 88600, "ded": 36000, "taxable": 52600, "tax": 4051,
+                 "wh": 5000, "wh_1099": 5000, "est": 4000, "pay": 9000, "over": 4949},
      "sched_d": {"st": 0, "lt": 12000, "total": 12000},
-     "sched_a": {"med": 0, "salt": 12300, "mort": 6000, "gifts": 9000, "total": 25000},
+     "sched_a": {"med": 0, "salt": 12300, "mort": 6000, "gifts": 20000, "total": 36000},
      "expected": {"inpTaxableInterest": 2000, "inpQualifiedDividends": 3000, "inpOrdinaryDividends": 4000,
                   "inpIRAConversion": 40000, "inpSocialSecurityBenefits": 36000, "inpShortTermCapitalGainLoss": 0,
-                  "inpLongTermCapitalGains": 12000, "inpScheduleADeductions": 25000, "inpScheduleASALT": 12300,
+                  "inpLongTermCapitalGains": 12000, "inpScheduleADeductions": 36000, "inpScheduleASALT": 12300,
                   "inpTaxWithheld": 5000, "inpAdditionalTax": 4000},
      "absent": ["inpWagesAndTips", "inpQualifiedBusinessIncome"],
-     "printed": {"agi": 88600, "taxable_income": 63600, "total_tax": 7000}},
-    {"name": "sample_3_2023_1040_single_side_income_qbi", "year": 2023, "form": "1040", "numbering": "2023",
-     "amounts": {"wages": 120000, "int": 300, "ai": 15000, "total_income": 135300, "agi": 135300, "ded": 13850,
-                 "qbi": 2500, "taxable": 118950, "tax": 24000, "wh": 22000, "wh_w2": 22000, "est": 3000,
-                 "pay": 25000, "over": 1000},
-     "expected": {"inpWagesAndTips": 120000, "inpTaxableInterest": 300, "inpAdditionalIncome": 15000,
-                  "inpQualifiedBusinessIncome": 2500, "inpTaxWithheld": 22000, "inpAdditionalTax": 3000},
-     "absent": ["inpScheduleADeductions", "inpShortTermCapitalGainLoss", "inpLongTermCapitalGains"],
-     "printed": {"agi": 135300, "taxable_income": 118950, "total_tax": 24000}},
+     "printed": {"agi": 88600, "taxable_income": 52600, "total_tax": 4051}},
+    {"name": "sample_3_2023_1040_single_wages_reit_dividends_qbi", "year": 2023, "form": "1040", "numbering": "2023",
+     "status": "single", "aged": 0, "reit_dividends": 12500,
+     "amounts": {"wages": 120000, "int": 300, "od": 12500, "ai": 3000, "total_income": 135800, "agi": 135800,
+                 "ded": 13850, "qbi": 2500, "taxable": 119450, "tax": 22068, "wh": 22000, "wh_w2": 22000, "est": 3000,
+                 "pay": 25000, "over": 2932},
+     "expected": {"inpWagesAndTips": 120000, "inpTaxableInterest": 300, "inpOrdinaryDividends": 12500,
+                  "inpAdditionalIncome": 3000, "inpQualifiedBusinessIncome": 2500, "inpTaxWithheld": 22000,
+                  "inpAdditionalTax": 3000},
+     "absent": ["inpScheduleADeductions", "inpShortTermCapitalGainLoss", "inpLongTermCapitalGains",
+                "inpQualifiedDividends"],
+     "printed": {"agi": 135800, "taxable_income": 119450, "total_tax": 22068}},
     {"name": "sample_4_2025_1040sr_loss_and_itemized", "year": 2025, "form": "1040-SR", "numbering": "2025",
-     "amounts": {"int": 1500, "qd": 2000, "od": 3000, "ira_g": 20000, "ira_t": 20000, "ss_g": 24000, "ss_t": 20400,
-                 "cg": 8000, "total_income": 52900, "agi": 52900, "ded": 13000, "taxable": 39900, "tax": 4500,
-                 "wh": 3000, "wh_1099": 3000, "pay": 3000, "owe": 1500},
+     "status": "single", "aged": 1,
+     "amounts": {"int": 1500, "qd": 2000, "od": 3000, "ira_g": 20000, "ira_t": 20000, "ss_g": 24000, "ss_t": 13425,
+                 "cg": 8000, "total_income": 45925, "agi": 45925, "ded": 19000, "senior": 6000, "taxable": 20925,
+                 "tax": 1093, "wh": 3000, "wh_1099": 3000, "pay": 3000, "over": 1907},
      "sched_d": {"st": "(2,000)", "lt": 10000, "total": 8000},
-     "sched_a": {"salt": 4000, "mort": 3000, "gifts": 6000, "total": 13000},
+     "sched_a": {"salt": 4000, "mort": 3000, "gifts": 12000, "total": 19000},
      "expected": {"inpTaxableInterest": 1500, "inpIRAConversion": 20000, "inpSocialSecurityBenefits": 24000,
                   "inpShortTermCapitalGainLoss": -2000, "inpLongTermCapitalGains": 10000,
-                  "inpScheduleADeductions": 13000, "inpScheduleASALT": 4000, "inpTaxWithheld": 3000},
+                  "inpScheduleADeductions": 19000, "inpScheduleASALT": 4000, "inpTaxWithheld": 3000},
      "absent": ["inpQualifiedBusinessIncome", "inpAdditionalTax"],
-     "printed": {"agi": 52900, "taxable_income": 39900, "total_tax": 4500}},
+     "printed": {"agi": 45925, "taxable_income": 20925, "total_tax": 1093}},
 ]
 
 
