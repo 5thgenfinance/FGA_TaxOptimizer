@@ -1,0 +1,36 @@
+{
+  "mapVersion": "1.0",
+  "taxYear": 2025,
+  "forms": ["1040", "1040-SR"],
+  "formYearPattern": "Dec\\. 31, 2025",
+  "fields": [
+    {"input": "inpWagesAndTips", "line": "1z", "mode": "label_amount", "note": "Total of lines 1a-1h"},
+    {"input": "inpTaxableInterest", "line": "2b", "mode": "label_amount"},
+    {"input": "inpQualifiedDividends", "line": "3a", "mode": "label_amount"},
+    {"input": "inpOrdinaryDividends", "line": "3b", "mode": "label_amount"},
+    {"input": "inpSocialSecurityBenefits", "line": "6a", "mode": "label_amount"},
+    {"input": "inpAdditionalIncome", "line": "8", "mode": "label_amount", "note": "Schedule 1 line 10 income"},
+    {"input": "inpShortTermCapitalGainLoss", "line": "7", "page_contains": "SCHEDULE D", "mode": "row_start", "row_regex": "^7\\s+Net short-term"},
+    {"input": "inpLongTermCapitalGains", "line": "15", "page_contains": "SCHEDULE D", "mode": "row_start", "row_regex": "^15\\s+Net long-term"},
+    {"input": "inpTaxWithheld", "line": "25d", "mode": "label_amount"}
+  ],
+  "info": [
+    {"key": "tax_exempt_interest", "line": "2a"},
+    {"key": "ira_taxable", "line": "4b"},
+    {"key": "pension_taxable", "line": "5b"},
+    {"key": "ss_taxable", "line": "6b"},
+    {"key": "capital_gain_form", "line": "7a"}
+  ],
+  "printed": {
+    "total_income": "9",
+    "agi": "11b",
+    "std_or_itemized": "12e",
+    "qbi_deduction": "13a",
+    "taxable_income": "15",
+    "total_tax": "24",
+    "total_payments": "33",
+    "overpaid": "34",
+    "amount_owed": "37"
+  },
+  "notes": ["2025 renumbered: 7a, 11a/11b, 12e, 13a/13b. Verified against a filled 2025 1040-SR."]
+}
