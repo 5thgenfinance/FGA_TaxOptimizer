@@ -72,5 +72,6 @@ def test_unavailable_status_is_skipped_with_warning(tables):
 
 def test_groups_keep_input_map_order(tables):
     names = [g for g, _ in fs.groups(tables)]
-    assert names == ["Filer", "Retirement", "Investments", "Other income", "Deductions", "AMT", "Payments"]
-    assert sum(len(rows) for _, rows in fs.groups(tables)) == 21
+    assert names == ["Filer", "Retirement", "Investments", "Other income", "Deductions", "AMT", "Payments",
+                     "Credits"]
+    assert sum(len(rows) for _, rows in fs.groups(tables)) == 23

@@ -54,6 +54,8 @@ class TaxResult:
     ltcg_effective_rate: Decimal | None
     taxable_ss_share: Decimal | None
     warnings: list = field(default_factory=list)
+    adjustments: Decimal = ZERO
+    credits_applied: Decimal = ZERO
 
 
 def _ratio(num: Decimal, den: Decimal) -> Decimal | None:
@@ -70,6 +72,10 @@ def compute(inputs: FilerInputs, tables: Tables | None = None, legacy: bool = Fa
     legacy=False applies the planned fixes: tax-year-based age, RMD included in
     provisional income, AMT capital gains stacked at 0/15/20%, clamps, and
     every bracket in the tables. Zero-denominator ratios return None in both modes.
+
+    Adjustments to income (Schedule 1 line 26) are subtracted to reach AGI and from the income used for
+    Social Security taxation. Nonrefundable credits (Form 1040 line 21) reduce the regular tax plus AMT,
+    never below zero, and not the NIIT; both default to 0, so the workbook results are unchanged.
     """
     t = tables or get_tables()
     status = normalize_status(inputs.filing_status, t)
@@ -84,14 +90,15 @@ def compute(inputs: FilerInputs, tables: Tables | None = None, legacy: bool = Fa
     interest, od = dec(inputs.taxable_interest), dec(inputs.ordinary_dividends)
     addl, conv = dec(inputs.additional_income), dec(inputs.ira_conversion)
     ssi = dec(inputs.social_security_benefits)
+    adjustments = dec(inputs.adjustments_to_income)
 
     distribution = rmd.calc_rmd(inputs.dob, year, inputs.prior_ye_ira_balance, t)
     pref_subtotal = lt + carry + qd
-    other_income = interest + od + addl + st + wages + lt + carry + conv
+    other_income = interest + od + addl + st + wages + lt + carry + conv - adjustments
     if not legacy:
         other_income += distribution
     taxable_ss = socialsec.taxable_ss(ssi, other_income, status, t, year)
-    agi = distribution + taxable_ss + conv + st + wages + lt + interest + od + addl + carry
+    agi = distribution + taxable_ss + conv + st + wages + lt + interest + od + addl + carry - adjustments
 
     medical_threshold = get_param(t, year, "MedicalAGIFloor", status) * agi
     cash_limit = get_param(t, year, "CashDeductionAGILimit", status) * agi
@@ -143,7 +150,12 @@ def compute(inputs: FilerInputs, tables: Tables | None = None, legacy: bool = Fa
     amt_tent = amt.tentative_tax(ati, salt_add, other_prefs, taxable_pref, t, year, status, stacked)
     amt_due = amt.amt_owed(ati, salt_add, other_prefs, taxable_pref, t, year, status, regular, stacked)
 
-    total = regular + niit_amount + amt_due
+    credits = dec(inputs.nonrefundable_credits)
+    credits_applied = min(credits, regular + amt_due)
+    if credits > credits_applied:
+        warnings.append("Nonrefundable credits exceed the regular tax plus AMT; the excess is not refunded.")
+
+    total = regular + amt_due - credits_applied + niit_amount
     paid = dec(inputs.tax_withheld) + dec(inputs.additional_tax)
     pref_alloc_total = sum((a.amount for a in ltcg_alloc), ZERO)
 
@@ -164,5 +176,5 @@ def compute(inputs: FilerInputs, tables: Tables | None = None, legacy: bool = Fa
         effective_rate=_ratio(total, agi),
         ltcg_effective_rate=_ratio(ltcg_tax_amount, pref_alloc_total),
         taxable_ss_share=_ratio(taxable_ss, ssi),
-        warnings=warnings,
+        warnings=warnings, adjustments=adjustments, credits_applied=credits_applied,
     )

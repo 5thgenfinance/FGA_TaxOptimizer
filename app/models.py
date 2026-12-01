@@ -126,3 +126,5 @@ class FilerInputs(BaseModel):
     amt_other_preferences: Decimal = Decimal(0)
     tax_withheld: Decimal = Decimal(0)
     additional_tax: Decimal = Decimal(0)
+    adjustments_to_income: Decimal = Decimal(0)
+    nonrefundable_credits: Decimal = Decimal(0)

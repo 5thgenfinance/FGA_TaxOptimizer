@@ -13,7 +13,9 @@ INPUT_KEYS = ("in_tax_year", "in_filing_status", "in_dob", "in_wages_and_tips", 
 
 
 def run_app() -> AppTest:
-    return AppTest.from_file(APP, default_timeout=30).run()
+    at = AppTest.from_file(APP, default_timeout=30)
+    at.session_state["view"] = "What-if"  # only the showing view is drawn
+    return at.run()
 
 
 def test_the_whatif_tab_runs_with_no_adjustment():

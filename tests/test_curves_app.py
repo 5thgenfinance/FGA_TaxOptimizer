@@ -12,7 +12,9 @@ SHOW = {lever: f"wi_show_{lever}" for lever in curves.LEVERS}
 
 
 def run_app() -> AppTest:
-    return AppTest.from_file(APP, default_timeout=60).run()
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.session_state["view"] = "What-if"  # only the showing view is drawn
+    return at.run()
 
 
 def test_every_lever_shows_its_curve_and_notes_by_default():

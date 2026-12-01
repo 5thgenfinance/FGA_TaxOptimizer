@@ -43,6 +43,10 @@ HELP: dict[str, str] = {
     "tax_withheld": "Federal income tax already withheld for the year (wages, pensions, IRA distributions).",
     "additional_tax": "Other tax already paid for the year, such as quarterly estimated payments. It is added to tax "
                       "withheld to get total tax paid.",
+    "adjustments_to_income": "Adjustments to income from Schedule 1 (Form 1040 line 10), such as an HSA deduction. They "
+                             "are subtracted to reach AGI. Leave at 0 if none.",
+    "nonrefundable_credits": "Nonrefundable credits (Form 1040 line 21), such as the child tax credit or the foreign tax "
+                             "credit. They reduce regular tax and AMT, never below zero, and do not reduce the NIIT.",
 }
 
 

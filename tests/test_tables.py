@@ -27,7 +27,7 @@ def test_real_data_loads():
     assert len(t.rows("tblStandDeductionBase")) == 6
     assert len(t.rows("tblAMT")) == 9
     assert len(t.rows("tblNIIT")) == 9
-    assert len(t.rows("tblInputMap")) == 21
+    assert len(t.rows("tblInputMap")) == 23
 
 
 def test_supported_years():
@@ -50,7 +50,7 @@ def test_known_values():
 
 def test_input_map_is_ordered():
     orders = [r.Order for r in load_all().rows("tblInputMap")]
-    assert orders == sorted(orders) == list(range(1, 22))
+    assert orders == sorted(orders) == list(range(1, 24))
 
 
 def test_warns_when_top_bracket_is_missing(data_copy):

@@ -1,0 +1,42 @@
+{
+  "mapVersion": "1.0",
+  "taxYear": 2023,
+  "forms": ["1040", "1040-SR"],
+  "formYearPattern": "Dec\\. 31, 2023",
+  "fields": [
+    {"input": "inpWagesAndTips", "line": "1z", "mode": "label_amount", "note": "Total of lines 1a-1h"},
+    {"input": "inpTaxableInterest", "line": "2b", "mode": "label_amount"},
+    {"input": "inpQualifiedDividends", "line": "3a", "mode": "label_amount"},
+    {"input": "inpOrdinaryDividends", "line": "3b", "mode": "label_amount"},
+    {"input": "inpIRAConversion", "line": "4b", "mode": "label_amount", "note": "IRA distributions, taxable amount. The app also computes an RMD from the prior year-end balance; set that balance to 0 if line 4b already includes the RMD."},
+    {"input": "inpSocialSecurityBenefits", "line": "6a", "mode": "label_amount"},
+    {"input": "inpAdditionalIncome", "line": "8", "mode": "label_amount", "note": "Schedule 1 line 10 income"},
+    {"input": "inpAdjustmentsToIncome", "line": "10", "mode": "label_amount", "note": "Adjustments to income (Schedule 1 line 26), for example an HSA deduction"},
+    {"input": "inpShortTermCapitalGainLoss", "line": "7", "page_contains": "SCHEDULE D", "mode": "row_start", "row_regex": "^7\\s+Net short-term", "note": "Schedule D line 7 already includes any short-term carryover"},
+    {"input": "inpLongTermCapitalGains", "line": "15", "page_contains": "SCHEDULE D", "mode": "row_start", "row_regex": "^15\\s+Net long-term", "note": "Schedule D line 15 already includes any long-term carryover, so the carryover input stays 0"},
+    {"input": "inpScheduleADeductions", "line": "17", "page_contains": "SCHEDULE A Itemized", "mode": "label_amount", "note": "Schedule A total itemized deductions"},
+    {"input": "inpQualifiedBusinessIncome", "line": "13", "mode": "label_amount", "note": "Qualified business income deduction (Form 8995)"},
+    {"input": "inpScheduleASALT", "line": "5d", "page_contains": "SCHEDULE A Itemized", "mode": "label_amount", "note": "Schedule A line 5d, before the SALT cap"},
+    {"input": "inpNonrefundableCredits", "line": "21", "mode": "label_amount", "note": "Total nonrefundable credits (lines 19 and 20)"},
+    {"input": "inpTaxWithheld", "line": "25d", "mode": "label_amount"},
+    {"input": "inpAdditionalTax", "line": "26", "mode": "label_amount", "note": "Estimated tax payments and amount applied from the prior year"}
+  ],
+  "info": [
+    {"key": "tax_exempt_interest", "line": "2a"},
+    {"key": "pension_taxable", "line": "5b"},
+    {"key": "ss_taxable", "line": "6b"},
+    {"key": "capital_gain_form", "line": "7"}
+  ],
+  "printed": {
+    "total_income": "9",
+    "agi": "11",
+    "std_or_itemized": "12",
+    "qbi_deduction": "13",
+    "taxable_income": "15",
+    "total_tax": "24",
+    "total_payments": "33",
+    "overpaid": "34",
+    "amount_owed": "37"
+  },
+  "notes": ["Same line numbers as 2024. Verified against IRS 2023 Form 1040 and 1040-SR text."]
+}

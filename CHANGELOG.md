@@ -7,17 +7,43 @@ The Excel workbook keeps its own scheme (YYYY.MAJOR.MINOR, currently 2026.3.0). 
 Versions 0.0.1 to 0.4.0 are labels applied afterwards to the phases in PROJECT_PLAN.md; their dates are the dates the phases were committed.
 
 ## [Unreleased]
+Nothing yet.
+
+## [1.1.0] - 2026-12-01
+Adds tax year 2025, import from a filed Form 1040 or 1040-SR, two new inputs, and a header-band layout. Saved scenario files from 1.0.0 still load: the new inputs are optional and a blank means zero, so results for existing scenarios do not change.
+
 ### Added
 - Tax year 2025 is now selectable. The 2025 ordinary brackets, long-term gains thresholds and standard deduction were already loaded; this adds the missing 2025 rows for AMT (`tblAMT`), the net investment income tax (`tblNIIT`) and the constants (`tblParameters`). Sources: IRS Rev. Proc. 2024-40 and the 2025 Form 6251 instructions for the AMT exemption (88,100 single, 137,000 joint, 68,500 separate), its 25% phase-out starting at 626,350 and 1,252,700 (ending at 978,750 and 1,800,700; 900,350 separate), and the 28% AMT breakpoint (239,100; 119,550 separate); the age 65 additions of 2,000 (single) and 1,600 (joint and separate); and the One Big Beautiful Bill Act for the 2025 SALT cap of 40,000 (20,000 separate) and the 6,000 senior deduction. NIIT thresholds and Social Security base amounts are unchanged.
+- Import from a filed return. Upload a Form 1040 or 1040-SR PDF for tax year 2023, 2024 or 2025 (1040-A is not supported). The app reads the lines it needs from the PDF text, optionally by OCR for scanned pages, and shows a progress bar while it reads. A review table ('Printed on the return (for comparison)') lists the figures the return shows (total income, AGI, standard or itemized deduction, taxable income, total tax, payments, refund or amount owed) so you can compare them with the app's result. Pages that are not a Form 1040, such as Form 8889, are rejected rather than read as line items. Filing status, dates of birth and the prior year-end IRA balance are not on a return; the panel shows them as 'Not on the return', leaves the dates empty, and asks you to enter them before the import is applied.
+- OCR is optional: install `requirements-ocr.txt` (Python packages) plus the Tesseract and Poppler programs. Without them, text-based PDFs still import. `pdfplumber` is now part of the `app` and `dev` extras.
+- Two new inputs: 'Adjustments to income (Schedule 1)' and 'Nonrefundable credits (Form 1040 line 21)'. Adjustments (for example an HSA deduction) lower AGI and so also enter the Social Security worksheet. Credits reduce regular tax plus AMT, but not the net investment income tax, and never below zero. Both are in `data/tblInputMap.csv`, the tooltips, the user guide, the scenario JSON, and the 2023, 2024 and 2025 import maps.
+- Header band buttons. The four views (Results, What-if, Tables, Status), 'Download PDF report' and 'Download Excel Version' are six equal-width bronze-outline buttons in the navy header band. The showing view is filled bronze. Only the showing view is drawn, and the What-if sliders and checkboxes keep their settings while another view is showing.
+- `app/whatif_ui.py`: the layout of the What-if curves and sliders, with its pixel settings in one place.
 - `tests/test_2025_tables.py`: tax at every 2025 bracket top for single and joint, the 2025 gains thresholds, AMT exemption phase-out and breakpoint, NIIT thresholds, senior standard deductions, and a calculation of the owner's filed 2025 return (regular tax within 1.50 of the 7,500 on line 16).
+- Tests for the return import and its sample returns, the new inputs (including a check against the owner's 2025 return), the header buttons and view switching, the header PDF button, and the What-if layout settings.
 - A shared-password sign-in (`app/auth_gate.py`), ported from the FGA forecaster. It is off unless `app_password` is set in the app's secrets, so `test` and local runs open normally. Set the secret only on the deployed app.
 
 ### Changed
+- The PDF button moved from the Results view to the header band. The PDF is built once per set of inputs and cached, so moving a What-if slider does not rebuild it. If the inputs cannot be calculated the button is not shown.
+- The tabs became header buttons (see Added).
+- What-if: each lever's two curves and its slider now fill the column (they were 60% wide) and share one width. The slider's track is offset to match the plot area, so the handle sits under the dotted marker at the same position on both curves. The 'Tax on next $' curve now has the dotted marker too, is taller (180 px), and its axis includes negative rates, so the dip where extra deductions save tax is visible. The slider's left end is 28 px right of the chart's left edge so it sits under the $0 label.
 - The table tests now expect supported years 2025, 2026 and 2027 and nine AMT and NIIT rows. The unsupported-year test uses 2024.
 
-### Known limits for 2025
+### Fixed
+- The importer read the 8,550 on Form 8889 as Form 1040 line 8. It now accepts only Form 1040 pages.
+- Imported returns no longer start with a placeholder date of birth (1960-01-01), which had added age and senior deductions and understated tax. The dates stay empty until you enter them.
+- Sample tax figures in the return-import test fixtures were corrected. The sample returns are test fixtures only; they are not IRS-fileable forms.
+
+### Release checks
+- Owner check on the owner's filed 2025 joint return, after entering both dates of birth: AGI 175,237, standard deduction 31,500, taxable income 143,737, total tax 16,569 and refund 1,315 matched the return.
+- Still to run on the `test` branch before merging to `main`: `python -m pytest` and `python scripts/validate_tables.py`. Earlier test runs for the return import were in a sandbox only.
+
+### Known limits
 - The 2025 SALT cap is the flat 40,000. The phase-down above 500,000 of income is not modeled, as for the other years.
-- The 170 foreign tax credit and other credits on the 2025 return are not modeled.
+- Credits are one combined input. Individual credits (such as the foreign tax credit, 170 on the owner's 2025 return) are not modeled separately, and refundable credits are not handled.
+- The import reads Form 1040 and 1040-SR only. Schedules and other forms are not read, and it does not replace entering Schedule A detail.
+- The workbook template has no cells for the two new inputs. Excel upload leaves them blank, and the xlwings script skips them.
+- The Filing status, dates of birth and prior year-end IRA balance always come from you.
 
 ## [1.0.0] - 2026-11-17
 First release for deployment. The calculations, screens and documents are unchanged from 0.5.0 apart from the additions below. Deployment steps are in `docs/DEPLOYMENT.md`.
