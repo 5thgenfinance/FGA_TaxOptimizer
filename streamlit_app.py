@@ -49,17 +49,16 @@ def _excel_bytes() -> bytes | None:
 
 
 def _header_button_css() -> str:
-    """Style the header buttons (the view buttons and the two downloads) as outlined bronze buttons."""
+    """Style the six header buttons (four views and two downloads) alike: outlined bronze, full column width."""
     bronze, navy = BRAND["colors"]["bronze"], BRAND["colors"]["navy"]
     button = '.st-key-fga_header [data-testid="stDownloadButton"] button'
     nav = '.st-key-fga_header [class*="st-key-nav_"] button'
     active = '.st-key-fga_header [class*="st-key-nav_on_"] button'
     return (
-        '.st-key-fga_header [data-testid="stHorizontalBlock"] { align-items: center; }\n'
-        '.st-key-fga_header [data-testid="stDownloadButton"] { display: flex; justify-content: flex-end; }\n'
-        f'{button}, {nav} {{ background: transparent; border: 1px solid {bronze}; color: #ffffff; '
-        'padding: 0.3rem 0.9rem; white-space: nowrap; }\n'
-        f'{button} p, {button} span, {nav} p, {nav} span {{ color: #ffffff; }}\n'
+        '.st-key-fga_header [data-testid="stHorizontalBlock"] { align-items: center; gap: 0.5rem; }\n'
+        f'{button}, {nav} {{ width: 100%; background: transparent; border: 1px solid {bronze}; color: #ffffff; '
+        'padding: 0.3rem 0.3rem; white-space: nowrap; }\n'
+        f'{button} p, {button} span, {nav} p, {nav} span {{ color: #ffffff; font-size: 0.82rem; }}\n'
         f'{button}:hover, {nav}:hover {{ background: {bronze}; border-color: {bronze}; }}\n'
         f'{button}:hover p, {button}:hover span, {nav}:hover p, {nav}:hover span {{ color: {navy}; }}\n'
         f'{active} {{ background: {bronze}; border-color: {bronze}; }}\n'
@@ -71,13 +70,12 @@ def _set_view(name: str) -> None:
     st.session_state["view"] = name
 
 
-def _nav_buttons(container) -> None:
-    """One button per view inside the header band; the showing view is filled (its key starts with nav_on_)."""
+def _nav_buttons(columns) -> None:
+    """One button per view, each in its own header column; the showing view is filled (key starts nav_on_)."""
     showing = st.session_state.get("view", VIEWS[0][0])
-    with container:
-        for column, (name, slug) in zip(st.columns(len(VIEWS)), VIEWS):
-            prefix = "nav_on_" if name == showing else "nav_"
-            column.button(name, key=prefix + slug, on_click=_set_view, args=(name,), use_container_width=True)
+    for column, (name, slug) in zip(columns, VIEWS):
+        prefix = "nav_on_" if name == showing else "nav_"
+        column.button(name, key=prefix + slug, on_click=_set_view, args=(name,), use_container_width=True)
 
 
 def _apply_branding():
@@ -89,14 +87,17 @@ def _apply_branding():
     if ribbon:
         st.logo(str(ribbon), icon_image=str(shield) if shield else None, size="large")
     with st.container(key="fga_header"):
-        title_column, nav_column, pdf_column, link_column = st.columns([3.2, 3.6, 1.6, 1.8])
+        # the title, then six buttons of one width with equal gaps: four views, the PDF and the Excel download
+        title_column, *button_columns = st.columns([2.4] + [1] * (len(VIEWS) + 2))
+        nav_columns, pdf_column, link_column = button_columns[:len(VIEWS)], button_columns[-2], button_columns[-1]
         title_column.markdown(branding.header_html(BRAND, APP_TITLE), unsafe_allow_html=True)
-        _nav_buttons(nav_column)
+        _nav_buttons(nav_columns)
         pdf_slot = pdf_column.container()
         workbook = _excel_bytes()
         if workbook is not None:
             link_column.download_button(EXCEL_LABEL, workbook, file_name=EXCEL_FILE.name, mime=EXCEL_MIME,
-                                        help="Download the Excel version of the Tax Retirement Optimizer.")
+                                        help="Download the Excel version of the Tax Retirement Optimizer.",
+                                        use_container_width=True)
     return pdf_slot
 
 
@@ -118,7 +119,7 @@ def _header_pdf(slot, tables) -> None:
     except (CalcError, ValueError):
         return
     slot.download_button(PDF_LABEL, pdf, file_name=pdf_report.pdf_filename(title), mime="application/pdf",
-                         key="pdf_download")
+                         key="pdf_download", use_container_width=True)
 
 
 def _handle_import(raw: bytes, tables) -> None:

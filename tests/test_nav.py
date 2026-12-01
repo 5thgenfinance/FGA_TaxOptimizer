@@ -41,4 +41,8 @@ def test_the_what_if_sliders_keep_their_settings_while_another_view_shows():
 
 def test_the_view_buttons_are_inside_the_header_band():
     header = SOURCE.index('st.container(key="fga_header")')
-    assert header < SOURCE.index("_nav_buttons(nav_column)") < SOURCE.index("download_button(EXCEL_LABEL")
+    assert header < SOURCE.index("_nav_buttons(nav_columns)") < SOURCE.index("download_button(EXCEL_LABEL")
+
+
+def test_the_header_has_six_equal_button_columns():
+    assert "st.columns([2.4] + [1] * (len(VIEWS) + 2))" in SOURCE

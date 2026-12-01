@@ -11,8 +11,8 @@ def test_the_slider_is_padded_by_the_plot_offsets_less_the_track_inset():
     assert f"padding-left: {_left()}px" in css and f"padding-right: {right}px" in css
 
 
-def test_the_left_end_of_the_slider_is_moved_20_px_right_and_the_lower_curve_is_taller():
-    assert whatif_ui.SLIDER_LEFT_SHIFT == 20
+def test_the_left_end_of_the_slider_is_moved_28_px_right_and_the_lower_curve_is_taller():
+    assert whatif_ui.SLIDER_LEFT_SHIFT == 28
     assert whatif_ui.BOTTOM_HEIGHT == 130 and whatif_ui.TOP_HEIGHT == 150
 
 
