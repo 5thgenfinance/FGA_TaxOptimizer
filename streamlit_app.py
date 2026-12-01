@@ -8,7 +8,7 @@ from html import escape
 import streamlit as st
 
 from app import (auth_gate, branding, curves, excel_import, form_state, input_help, pdf_report, report,
-                 return_panel, scenario_io, version as app_version, whatif)
+                 return_panel, scenario_io, version as app_version, whatif, whatif_ui)
 from app.calc.common import CalcError
 from app.calc.engine import compute
 from app.config import REPO_ROOT
@@ -296,19 +296,6 @@ LEVER_UI = {
                           "as ordinary income and does not change the required minimum distribution."},
 }
 SHOW_KEYS = {lever: f"wi_show_{lever}" for lever in curves.LEVERS}
-CONTROL_WIDTH = "60%"  # the two curves and the slider of a lever share one container this wide
-CHART_LEFT = 116       # px reserved for the y-axis (set above what the labels need, so it is exact on both curves)
-CHART_RIGHT = 16       # px of space after the plot area
-SLIDER_INSET = 6       # px the slider's track starts inside its own box; subtracted so the track matches the plot
-
-
-def _whatif_css() -> str:
-    """Make each lever's two curves and its slider the same width, and offset the slider track to the plot area."""
-    levers = [f".st-key-wi_lever_{lever}" for lever in curves.LEVERS]
-    tracks = [f'.st-key-{key} [data-baseweb="slider"]' for key in whatif.SLIDER_KEYS.values()]
-    return (f"{', '.join(levers)} {{ width: {CONTROL_WIDTH} !important; gap: 0.25rem; }}\n"
-            f"{', '.join(tracks)} {{ margin-left: {CHART_LEFT - SLIDER_INSET}px; "
-            f"margin-right: {CHART_RIGHT - SLIDER_INSET}px; box-sizing: border-box; }}")
 
 
 def _adjustments(values: dict) -> whatif.Adjustments:
@@ -338,47 +325,6 @@ def _lever_analysis(lever: str, inputs_json: str, legacy: bool, others: tuple, c
     return curves.analyze(run, lever, cap_percent=cap_percent if lever == "extra_ira" else None, gap=gap)
 
 
-def _curve_charts(analysis: dict, current: int, current_tax, low: int, high: int) -> None:
-    """Total tax across the lever's range, then the tax on the next dollar, as two single-view charts.
-
-    Single views (unlike a vconcat) fill their container's width, so both plot areas match the slider's
-    container. Each spans exactly the slider's range [low, high], reserves CHART_LEFT px for its y-axis and
-    CHART_RIGHT px on the right, and carries the same dotted marker at the slider's setting.
-    """
-    import altair as alt
-    import pandas as pd
-
-    navy, bronze = BRAND["colors"]["navy"], BRAND["colors"]["bronze"]
-    data = pd.DataFrame(analysis["points"], columns=["amount", "tax", "marginal", "ss"])
-    domain = alt.Scale(domain=[low, high], nice=False)
-    padding = {"left": 0, "right": CHART_RIGHT, "top": 4, "bottom": 4}
-    tips = [alt.Tooltip("amount:Q", format="$,.0f", title="Amount"), alt.Tooltip("tax:Q", format="$,.0f", title="Total tax"),
-            alt.Tooltip("marginal:Q", format=".1%", title="Tax on the next dollar")]
-    here = pd.DataFrame({"amount": [current], "tax": [float(current_tax)]})
-    marker = alt.X("amount:Q", scale=domain)
-
-    line = alt.Chart(data).mark_line(color=navy).encode(
-        x=alt.X("amount:Q", title=None, axis=alt.Axis(format="$,.0f"), scale=domain),
-        y=alt.Y("tax:Q", title="Total tax", axis=alt.Axis(format="$,.0f", minExtent=CHART_LEFT),
-                scale=alt.Scale(zero=False)), tooltip=tips)
-    rule = alt.Chart(here).mark_rule(color=bronze, strokeDash=[4, 3]).encode(x=marker)
-    dot = alt.Chart(here).mark_point(color=bronze, filled=True, size=110).encode(x=marker, y="tax:Q")
-    top = alt.layer(line, rule, dot).properties(height=150, padding=padding).configure_view(strokeWidth=0)
-
-    rates = data.dropna(subset=["marginal"])
-    ceiling = max(0.1, float(rates["marginal"].max()) * 1.1) if len(rates) else 0.4
-    steps = alt.Chart(rates).mark_line(color=bronze, interpolate="step-after").encode(
-        x=alt.X("amount:Q", title="Amount added (+) or removed (-)", axis=alt.Axis(format="$,.0f"), scale=domain),
-        y=alt.Y("marginal:Q", title="Tax on next $", axis=alt.Axis(format="%", minExtent=CHART_LEFT),
-                scale=alt.Scale(domain=[0, ceiling])),
-        tooltip=tips)
-    marker_low = alt.Chart(here).mark_rule(color=bronze, strokeDash=[4, 3]).encode(x=marker)
-    bottom = alt.layer(steps, marker_low).properties(height=80, padding=padding).configure_view(strokeWidth=0)
-
-    st.altair_chart(top, use_container_width=True)
-    st.altair_chart(bottom, use_container_width=True)
-
-
 def _lever_block(lever: str, values: dict, analyses: dict, alt_result) -> int:
     """Title, show/hide switch, the curves and slider (one container), then the planning notes for one lever."""
     ui, (low, high) = LEVER_UI[lever], curves.RANGES[lever]
@@ -388,7 +334,7 @@ def _lever_block(lever: str, values: dict, analyses: dict, alt_result) -> int:
     analysis = analyses.get(lever) if show else None
     with st.container(key=f"wi_lever_{lever}"):
         if analysis and analysis["points"]:
-            _curve_charts(analysis, values[lever], alt_result.total_tax, low, high)
+            whatif_ui.curve_charts(BRAND["colors"], analysis, values[lever], alt_result.total_tax, low, high)
         value = st.slider(ui["label"], low, high, 0, 1_000, key=whatif.SLIDER_KEYS[lever], format=ui["format"],
                           help=ui["help"])
     if lever == "extra_ira":
@@ -421,7 +367,7 @@ def _whatif_tab(tables) -> None:
         st.error(f"Cannot calculate the what-if: {exc}")
         return
 
-    st.markdown(f"<style>{_whatif_css()}</style>", unsafe_allow_html=True)
+    st.markdown(f"<style>{whatif_ui.css()}</style>", unsafe_allow_html=True)
     st.caption("Each chart sweeps one lever across its range while the other sliders stay where you set them. The top "
                "line is total tax; the lower line is the tax on the next dollar. The dotted line marks your slider "
                "setting on both charts and sits directly above the slider's handle. A flat "
