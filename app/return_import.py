@@ -18,6 +18,9 @@ MAP_DIR = Path(__file__).resolve().parent.parent / "data" / "maps"
 AMOUNT = r"\(?-?\$?\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?\)?\.?|\(?-?\$?\d+(?:\.\d{1,2})?\)?\.?"
 SSN_RE = re.compile(r"\b\d{3}[- ]?\d{2}[- ]?\d{4}\b")
 SKIP_LINE = re.compile(r"^\d\s+(Line|Form|Rollover|QCD|PSO)\b")
+# A Form 1040 / 1040-SR page starts with the form name (page 1 can be mirrored: "mroF 1040") or
+# "Form 1040 (2025) Page 2". Other forms that mention 1040 (8889, 8995, 8812 ...) must not match.
+MAIN_PAGE = re.compile(r"^\s*(?:mroF\s+)?(?:Form\s+)?1040(?:-SR)?\b")
 
 Progress = Callable[[float, str], None]
 
@@ -124,14 +127,17 @@ def find_row_start(lines: list[str], regex: str, label: str) -> tuple[Decimal, f
     return None
 
 
+def main_page_indexes(pages: list[str]) -> list[int]:
+    """Pages that belong to the Form 1040 / 1040-SR itself, in order (at most four)."""
+    return [i for i, p in enumerate(pages) if MAIN_PAGE.match(p[:120])][:4]
+
+
 def extract_pages(pages: list[str], used_ocr: bool = False) -> Extraction:
     form, year = detect_form(pages)
     fmap = load_map(year)
     out = Extraction(form=form, tax_year=year, used_ocr=used_ocr)
     main = [_lines(p) for p in pages]
-    main_idx = [i for i, p in enumerate(pages)
-                if "1040" in p[:300] and not re.match(r"\s*(SCHEDULE|Schedule|8949|4797|8995)", p)]
-    main_lines = [ln for i in main_idx[:4] for ln in main[i]]
+    main_lines = [ln for i in main_page_indexes(pages) for ln in main[i]]
 
     def scope(spec: dict) -> tuple[list[str], int]:
         needle = spec.get("page_contains")
