@@ -22,6 +22,7 @@ FAVICON = branding.asset("favicon.png")
 EXCEL_LABEL = "Download Excel Version"
 EXCEL_FILE = REPO_ROOT / "TaxRetirementOptimizer.xlsx"
 EXCEL_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+VIEWS = (("Results", "results"), ("What-if", "whatif"), ("Tables", "tables"), ("Status", "status"))  # (label, key slug)
 
 st.set_page_config(page_title=APP_TITLE, page_icon=str(FAVICON) if FAVICON.is_file() else None,
                    layout="wide", initial_sidebar_state="expanded")
@@ -47,29 +48,48 @@ def _excel_bytes() -> bytes | None:
 
 
 def _header_button_css() -> str:
-    """Style the Excel download button so it sits at the right end of the navy header band."""
+    """Style the header buttons (the view buttons and the Excel download) as outlined bronze buttons."""
     bronze, navy = BRAND["colors"]["bronze"], BRAND["colors"]["navy"]
     button = '.st-key-fga_header [data-testid="stDownloadButton"] button'
+    nav = '.st-key-fga_header [class*="st-key-nav_"] button'
+    active = '.st-key-fga_header [class*="st-key-nav_on_"] button'
     return (
         '.st-key-fga_header [data-testid="stHorizontalBlock"] { align-items: center; }\n'
         '.st-key-fga_header [data-testid="stDownloadButton"] { display: flex; justify-content: flex-end; }\n'
-        f'{button} {{ background: transparent; border: 1px solid {bronze}; color: #ffffff; '
+        f'{button}, {nav} {{ background: transparent; border: 1px solid {bronze}; color: #ffffff; '
         'padding: 0.3rem 0.9rem; white-space: nowrap; }\n'
-        f'{button} p, {button} span {{ color: #ffffff; }}\n'
-        f'{button}:hover {{ background: {bronze}; border-color: {bronze}; }}\n'
-        f'{button}:hover p, {button}:hover span {{ color: {navy}; }}'
+        f'{button} p, {button} span, {nav} p, {nav} span {{ color: #ffffff; }}\n'
+        f'{button}:hover, {nav}:hover {{ background: {bronze}; border-color: {bronze}; }}\n'
+        f'{button}:hover p, {button}:hover span, {nav}:hover p, {nav}:hover span {{ color: {navy}; }}\n'
+        f'{active} {{ background: {bronze}; border-color: {bronze}; }}\n'
+        f'{active} p, {active} span {{ color: {navy}; }}'
     )
+
+
+def _set_view(name: str) -> None:
+    st.session_state["view"] = name
+
+
+def _nav_buttons(container) -> None:
+    """One button per view inside the header band; the showing view is filled (its key starts with nav_on_)."""
+    showing = st.session_state.get("view", VIEWS[0][0])
+    with container:
+        for column, (name, slug) in zip(st.columns(len(VIEWS)), VIEWS):
+            prefix = "nav_on_" if name == showing else "nav_"
+            column.button(name, key=prefix + slug, on_click=_set_view, args=(name,), use_container_width=True)
 
 
 def _apply_branding() -> None:
     st.markdown(f"<style>{branding.css(BRAND)}\n{_header_button_css()}</style>", unsafe_allow_html=True)
+    st.session_state.setdefault("view", VIEWS[0][0])
     ribbon = branding.logo_file(BRAND, "ribbon_dark")
     shield = branding.logo_file(BRAND, "shield_dark")
     if ribbon:
         st.logo(str(ribbon), icon_image=str(shield) if shield else None, size="large")
     with st.container(key="fga_header"):
-        title_column, link_column = st.columns([5, 1])
+        title_column, nav_column, link_column = st.columns([3.6, 4.2, 1.7])
         title_column.markdown(branding.header_html(BRAND, APP_TITLE), unsafe_allow_html=True)
+        _nav_buttons(nav_column)
         workbook = _excel_bytes()
         if workbook is not None:
             link_column.download_button(EXCEL_LABEL, workbook, file_name=EXCEL_FILE.name, mime=EXCEL_MIME,
@@ -277,13 +297,18 @@ LEVER_UI = {
 }
 SHOW_KEYS = {lever: f"wi_show_{lever}" for lever in curves.LEVERS}
 CONTROL_WIDTH = "60%"  # each slider and its curve are 40% narrower than the column
+CHART_LEFT = 72        # px reserved for the y-axis, so both curves and the slider start at the same x
+CHART_RIGHT = 16       # px of space after the plot area; the slider gets the same space
+SLIDER_INSET = 0       # px the slider's thumb centre sits inside its track end; raise it if the thumb is off at the ends
 
 
 def _whatif_css() -> str:
-    """Narrow the four sliders and their curves so the pairs fit comfortably in two columns."""
-    selectors = [f".st-key-{key}" for key in whatif.SLIDER_KEYS.values()]
-    selectors += [f".st-key-wi_chart_{lever}" for lever in curves.LEVERS]
-    return f"{', '.join(selectors)} {{ width: {CONTROL_WIDTH} !important; }}"
+    """Narrow the sliders and curves, and pad each slider so its track spans the same x range as the plot area."""
+    sliders = [f".st-key-{key}" for key in whatif.SLIDER_KEYS.values()]
+    charts = [f".st-key-wi_chart_{lever}" for lever in curves.LEVERS]
+    return (f"{', '.join(charts + sliders)} {{ width: {CONTROL_WIDTH} !important; box-sizing: border-box; }}\n"
+            f"{', '.join(sliders)} {{ padding-left: {CHART_LEFT - SLIDER_INSET}px; "
+            f"padding-right: {CHART_RIGHT - SLIDER_INSET}px; }}")
 
 
 def _adjustments(values: dict) -> whatif.Adjustments:
@@ -313,29 +338,40 @@ def _lever_analysis(lever: str, inputs_json: str, legacy: bool, others: tuple, c
     return curves.analyze(run, lever, cap_percent=cap_percent if lever == "extra_ira" else None, gap=gap)
 
 
-def _curve_chart(analysis: dict, current: int, current_tax) -> None:
-    """Total tax across the lever's range, with the tax on the next dollar underneath."""
+def _curve_chart(analysis: dict, current: int, current_tax, low: int, high: int) -> None:
+    """Total tax across the lever's range, with the tax on the next dollar underneath.
+
+    Both curves span exactly the slider's range [low, high], reserve CHART_LEFT px for the y-axis and
+    CHART_RIGHT px on the right, and carry the same dotted marker at the slider's setting.
+    """
     import altair as alt
     import pandas as pd
 
     navy, bronze = BRAND["colors"]["navy"], BRAND["colors"]["bronze"]
     data = pd.DataFrame(analysis["points"], columns=["amount", "tax", "marginal", "ss"])
-    x = alt.X("amount:Q", title=None, axis=alt.Axis(format="$,.0f"), scale=alt.Scale(nice=False))
+    domain = alt.Scale(domain=[low, high], nice=False)
+    x = alt.X("amount:Q", title=None, axis=alt.Axis(format="$,.0f"), scale=domain)
     tips = [alt.Tooltip("amount:Q", format="$,.0f", title="Amount"), alt.Tooltip("tax:Q", format="$,.0f", title="Total tax"),
             alt.Tooltip("marginal:Q", format=".1%", title="Tax on the next dollar")]
     line = alt.Chart(data).mark_line(color=navy).encode(
-        x=x, y=alt.Y("tax:Q", title="Total tax", axis=alt.Axis(format="$,.0f"), scale=alt.Scale(zero=False)), tooltip=tips)
+        x=x, y=alt.Y("tax:Q", title="Total tax", axis=alt.Axis(format="$,.0f", minExtent=CHART_LEFT),
+                     scale=alt.Scale(zero=False)), tooltip=tips)
     here = pd.DataFrame({"amount": [current], "tax": [float(current_tax)]})
-    rule = alt.Chart(here).mark_rule(color=bronze, strokeDash=[4, 3]).encode(x="amount:Q")
-    dot = alt.Chart(here).mark_point(color=bronze, filled=True, size=110).encode(x="amount:Q", y="tax:Q")
+    marker = alt.X("amount:Q", scale=domain)
+    rule = alt.Chart(here).mark_rule(color=bronze, strokeDash=[4, 3]).encode(x=marker)
+    dot = alt.Chart(here).mark_point(color=bronze, filled=True, size=110).encode(x=marker, y="tax:Q")
     top = alt.layer(line, rule, dot).properties(height=150)
     rates = data.dropna(subset=["marginal"])
     ceiling = max(0.1, float(rates["marginal"].max()) * 1.1) if len(rates) else 0.4
-    bottom = alt.Chart(rates).mark_line(color=bronze, interpolate="step-after").encode(
-        x=alt.X("amount:Q", title="Amount added (+) or removed (-)", axis=alt.Axis(format="$,.0f"), scale=alt.Scale(nice=False)),
-        y=alt.Y("marginal:Q", title="Tax on next $", axis=alt.Axis(format="%"), scale=alt.Scale(domain=[0, ceiling])),
-        tooltip=tips).properties(height=80)
-    st.altair_chart(alt.vconcat(top, bottom).configure_view(strokeWidth=0), use_container_width=True)
+    steps = alt.Chart(rates).mark_line(color=bronze, interpolate="step-after").encode(
+        x=alt.X("amount:Q", title="Amount added (+) or removed (-)", axis=alt.Axis(format="$,.0f"), scale=domain),
+        y=alt.Y("marginal:Q", title="Tax on next $", axis=alt.Axis(format="%", minExtent=CHART_LEFT),
+                scale=alt.Scale(domain=[0, ceiling])),
+        tooltip=tips)
+    marker_low = alt.Chart(here).mark_rule(color=bronze, strokeDash=[4, 3]).encode(x=marker)
+    bottom = alt.layer(steps, marker_low).properties(height=80)
+    chart = alt.vconcat(top, bottom).properties(padding={"left": 0, "right": CHART_RIGHT, "top": 4, "bottom": 4})
+    st.altair_chart(chart.configure_view(strokeWidth=0), use_container_width=True)
 
 
 def _lever_block(lever: str, values: dict, analyses: dict, alt_result) -> int:
@@ -347,7 +383,7 @@ def _lever_block(lever: str, values: dict, analyses: dict, alt_result) -> int:
     analysis = analyses.get(lever) if show else None
     if analysis and analysis["points"]:
         with st.container(key=f"wi_chart_{lever}"):
-            _curve_chart(analysis, values[lever], alt_result.total_tax)
+            _curve_chart(analysis, values[lever], alt_result.total_tax, low, high)
     value = st.slider(ui["label"], low, high, 0, 1_000, key=whatif.SLIDER_KEYS[lever], format=ui["format"], help=ui["help"])
     if lever == "extra_ira":
         st.selectbox("Keep the tax on each extra dollar at or below", curves.MARGINAL_CAPS, index=2, key="wi_ira_cap",
@@ -381,7 +417,8 @@ def _whatif_tab(tables) -> None:
 
     st.markdown(f"<style>{_whatif_css()}</style>", unsafe_allow_html=True)
     st.caption("Each chart sweeps one lever across its range while the other sliders stay where you set them. The top "
-               "line is total tax; the lower line is the tax on the next dollar. The dot is your slider setting. A flat "
+               "line is total tax; the lower line is the tax on the next dollar. The dotted line marks your slider "
+               "setting on both charts and sits directly above the slider's handle. A flat "
                "stretch is free, a steep one is expensive, and a step up marks a bracket or other threshold. Use the "
                "checkbox under each title to hide that lever's chart and notes. These sliders only change a copy of "
                "your inputs; the Inputs panel and the Results tab stay as entered.")
@@ -442,6 +479,14 @@ def _tables_tab(tables) -> None:
     st.dataframe(display_records(name, tables.rows(name)), hide_index=True, use_container_width=True)
 
 
+def _keep_widget_state() -> None:
+    """Streamlit drops the saved value of a widget that is not drawn in a run. Only one view is drawn now, so
+    re-assign the what-if sliders and switches each run to keep their settings while another view is showing."""
+    for key in (*whatif.SLIDER_KEYS.values(), *SHOW_KEYS.values(), "wi_ira_cap"):
+        if key in st.session_state:
+            st.session_state[key] = st.session_state[key]
+
+
 def main() -> None:
     tables, errors = _load()
     _apply_branding()
@@ -457,6 +502,7 @@ def main() -> None:
         return
 
     form_state.init_state(st.session_state, tables)
+    _keep_widget_state()
 
     with st.sidebar:
         st.markdown('<div class="fga-side-title">Inputs</div>', unsafe_allow_html=True)
@@ -474,15 +520,15 @@ def main() -> None:
     st.markdown(f'<div class="fga-meta">Tax year {year} &nbsp;|&nbsp; Last updated {updated}</div>',
                 unsafe_allow_html=True)
 
-    results_tab, whatif_tab, tables_tab, status_tab = st.tabs(["Results", "What-if", "Tables", "Status"])
-    with results_tab:
-        _results_tab(tables)
-    with whatif_tab:
+    view = st.session_state.get("view", VIEWS[0][0])
+    if view == "What-if":
         _whatif_tab(tables)
-    with tables_tab:
+    elif view == "Tables":
         _tables_tab(tables)
-    with status_tab:
+    elif view == "Status":
         _status_tab(tables)
+    else:
+        _results_tab(tables)
 
     st.markdown(branding.footer_html(BRAND), unsafe_allow_html=True)
     st.caption(f"{app_version.version_line()} \u00b7 Excel workbook baseline {app_version.WORKBOOK_BASELINE}")
