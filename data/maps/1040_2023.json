@@ -12,6 +12,8 @@
     {"input": "inpAdditionalIncome", "line": "8", "mode": "label_amount", "note": "Schedule 1 line 10 income"},
     {"input": "inpShortTermCapitalGainLoss", "line": "7", "page_contains": "SCHEDULE D", "mode": "row_start", "row_regex": "^7\\s+Net short-term"},
     {"input": "inpLongTermCapitalGains", "line": "15", "page_contains": "SCHEDULE D", "mode": "row_start", "row_regex": "^15\\s+Net long-term"},
+    {"input": "inpScheduleADeductions", "line": "17", "page_contains": "SCHEDULE A Itemized", "mode": "label_amount", "note": "Schedule A total itemized deductions"},
+    {"input": "inpScheduleASALT", "line": "5d", "page_contains": "SCHEDULE A Itemized", "mode": "label_amount", "note": "Schedule A line 5d, before the SALT cap"},
     {"input": "inpTaxWithheld", "line": "25d", "mode": "label_amount"}
   ],
   "info": [
