@@ -17,7 +17,7 @@ CHART_RIGHT = 16        # px of space after the plot area
 SLIDER_INSET = 4        # px the slider's track starts inside its own box; subtracted so the track matches the plot
 SLIDER_LEFT_SHIFT = 28  # extra px the slider's left end is moved to the right (the right end stays put)
 TOP_HEIGHT = 150        # px, total tax curve
-BOTTOM_HEIGHT = 130     # px, tax on the next dollar curve
+BOTTOM_HEIGHT = 180     # px, tax on the next dollar curve
 
 
 def css() -> str:
