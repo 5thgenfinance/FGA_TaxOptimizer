@@ -22,6 +22,7 @@ FAVICON = branding.asset("favicon.png")
 EXCEL_LABEL = "Download Excel Version"
 EXCEL_FILE = REPO_ROOT / "TaxRetirementOptimizer.xlsx"
 EXCEL_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+PDF_LABEL = "Download PDF report"
 VIEWS = (("Results", "results"), ("What-if", "whatif"), ("Tables", "tables"), ("Status", "status"))  # (label, key slug)
 
 st.set_page_config(page_title=APP_TITLE, page_icon=str(FAVICON) if FAVICON.is_file() else None,
@@ -48,7 +49,7 @@ def _excel_bytes() -> bytes | None:
 
 
 def _header_button_css() -> str:
-    """Style the header buttons (the view buttons and the Excel download) as outlined bronze buttons."""
+    """Style the header buttons (the view buttons and the two downloads) as outlined bronze buttons."""
     bronze, navy = BRAND["colors"]["bronze"], BRAND["colors"]["navy"]
     button = '.st-key-fga_header [data-testid="stDownloadButton"] button'
     nav = '.st-key-fga_header [class*="st-key-nav_"] button'
@@ -79,7 +80,8 @@ def _nav_buttons(container) -> None:
             column.button(name, key=prefix + slug, on_click=_set_view, args=(name,), use_container_width=True)
 
 
-def _apply_branding() -> None:
+def _apply_branding():
+    """Draw the navy header band. Returns the empty slot where the PDF button goes once the inputs are known."""
     st.markdown(f"<style>{branding.css(BRAND)}\n{_header_button_css()}</style>", unsafe_allow_html=True)
     st.session_state.setdefault("view", VIEWS[0][0])
     ribbon = branding.logo_file(BRAND, "ribbon_dark")
@@ -87,13 +89,36 @@ def _apply_branding() -> None:
     if ribbon:
         st.logo(str(ribbon), icon_image=str(shield) if shield else None, size="large")
     with st.container(key="fga_header"):
-        title_column, nav_column, link_column = st.columns([3.6, 4.2, 1.7])
+        title_column, nav_column, pdf_column, link_column = st.columns([3.2, 3.6, 1.6, 1.8])
         title_column.markdown(branding.header_html(BRAND, APP_TITLE), unsafe_allow_html=True)
         _nav_buttons(nav_column)
+        pdf_slot = pdf_column.container()
         workbook = _excel_bytes()
         if workbook is not None:
             link_column.download_button(EXCEL_LABEL, workbook, file_name=EXCEL_FILE.name, mime=EXCEL_MIME,
                                         help="Download the Excel version of the Tax Retirement Optimizer.")
+    return pdf_slot
+
+
+@st.cache_data(show_spinner=False, max_entries=8)
+def _pdf_bytes(inputs_json: str, legacy: bool, title: str, updated: str, _tables) -> bytes:
+    """The PDF report for these inputs (cached, so it is not rebuilt on every slider move)."""
+    inputs = FilerInputs.model_validate_json(inputs_json)
+    result = compute(inputs, _tables, legacy=legacy)
+    return pdf_report.build_pdf(result, inputs, _tables, title, updated, logo=branding.asset("ribbon_white.jpg"))
+
+
+def _header_pdf(slot, tables) -> None:
+    """Fill the header's PDF slot. Called after the inputs exist; no button when the inputs cannot be calculated."""
+    try:
+        inputs = form_state.read_state(st.session_state, tables)
+        title = st.session_state["report_title"]
+        pdf = _pdf_bytes(inputs.model_dump_json(), st.session_state.get("legacy_mode", False), title,
+                         st.session_state["last_updated"], tables)
+    except (CalcError, ValueError):
+        return
+    slot.download_button(PDF_LABEL, pdf, file_name=pdf_report.pdf_filename(title), mime="application/pdf",
+                         key="pdf_download")
 
 
 def _handle_import(raw: bytes, tables) -> None:
@@ -252,12 +277,6 @@ def _results_tab(tables) -> None:
     _planning_row(result, inputs)
     for warning in result.warnings:
         st.warning(warning)
-
-    title = st.session_state["report_title"]
-    pdf = pdf_report.build_pdf(result, inputs, tables, title, st.session_state["last_updated"],
-                               logo=branding.asset("ribbon_white.jpg"))
-    st.download_button("Download PDF report", pdf, file_name=pdf_report.pdf_filename(title),
-                       mime="application/pdf")
 
     for section_title, rows in report.sections(result):
         with st.expander(section_title, expanded=section_title == "Summary"):
@@ -441,7 +460,7 @@ def _keep_widget_state() -> None:
 
 def main() -> None:
     tables, errors = _load()
-    _apply_branding()
+    pdf_slot = _apply_branding()
 
     if errors:
         st.error("Table validation failed. Fix the CSV files in data/ and reload.")
@@ -467,6 +486,7 @@ def main() -> None:
 
     st.text_input("Report title", key="report_title", label_visibility="collapsed",
                   placeholder="Add a client name")
+    _header_pdf(pdf_slot, tables)  # after the inputs and title, so the PDF reflects what is on screen
     year = escape(str(st.session_state["in_tax_year"]))
     updated = escape(branding.format_updated(st.session_state["last_updated"]))
     st.markdown(f'<div class="fga-meta">Tax year {year} &nbsp;|&nbsp; Last updated {updated}</div>',

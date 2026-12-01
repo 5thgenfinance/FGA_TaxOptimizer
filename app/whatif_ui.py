@@ -12,9 +12,12 @@ from __future__ import annotations
 from app import curves, whatif
 
 CONTROL_WIDTH = "100%"  # the curves and slider of a lever fill their column; use e.g. "80%" to narrow them
-CHART_LEFT = 116       # px reserved for the y-axis (above what the labels need, so it is exact on both curves)
-CHART_RIGHT = 16       # px of space after the plot area
-SLIDER_INSET = 4       # px the slider's track starts inside its own box; subtracted so the track matches the plot
+CHART_LEFT = 116        # px reserved for the y-axis (above what the labels need, so it is exact on both curves)
+CHART_RIGHT = 16        # px of space after the plot area
+SLIDER_INSET = 4        # px the slider's track starts inside its own box; subtracted so the track matches the plot
+SLIDER_LEFT_SHIFT = 20  # extra px the slider's left end is moved to the right (the right end stays put)
+TOP_HEIGHT = 150        # px, total tax curve
+BOTTOM_HEIGHT = 130     # px, tax on the next dollar curve
 
 
 def css() -> str:
@@ -22,7 +25,8 @@ def css() -> str:
     levers = ", ".join(f".st-key-wi_lever_{lever}" for lever in curves.LEVERS)
     sliders = [f".st-key-{key}" for key in whatif.SLIDER_KEYS.values()]
     labels = ", ".join(f'{s} [data-testid="stWidgetLabel"]' for s in sliders)
-    left, right = CHART_LEFT - SLIDER_INSET, CHART_RIGHT - SLIDER_INSET
+    left = CHART_LEFT - SLIDER_INSET + SLIDER_LEFT_SHIFT
+    right = CHART_RIGHT - SLIDER_INSET
     return (f"{levers} {{ width: {CONTROL_WIDTH} !important; gap: 0.25rem; }}\n"
             f"{', '.join(sliders)} {{ box-sizing: border-box; padding-left: {left}px !important; "
             f"padding-right: {right}px !important; }}\n"
@@ -54,7 +58,7 @@ def curve_charts(colors: dict, analysis: dict, current: int, current_tax, low: i
                 scale=alt.Scale(zero=False)), tooltip=tips)
     rule = alt.Chart(here).mark_rule(color=bronze, strokeDash=[4, 3]).encode(x=marker)
     dot = alt.Chart(here).mark_point(color=bronze, filled=True, size=110).encode(x=marker, y="tax:Q")
-    top = alt.layer(line, rule, dot).properties(height=150, padding=padding).configure_view(strokeWidth=0)
+    top = alt.layer(line, rule, dot).properties(height=TOP_HEIGHT, padding=padding).configure_view(strokeWidth=0)
 
     rates = data.dropna(subset=["marginal"])
     if len(rates):  # the rate goes negative where an extra dollar of deductions saves tax, so keep that in view
@@ -68,7 +72,7 @@ def curve_charts(colors: dict, analysis: dict, current: int, current_tax, low: i
                 scale=alt.Scale(domain=[floor, ceiling], nice=True)),
         tooltip=tips)
     marker_low = alt.Chart(here).mark_rule(color=bronze, strokeDash=[4, 3]).encode(x=marker)
-    bottom = alt.layer(steps, marker_low).properties(height=110, padding=padding).configure_view(strokeWidth=0)
+    bottom = alt.layer(steps, marker_low).properties(height=BOTTOM_HEIGHT, padding=padding).configure_view(strokeWidth=0)
 
     st.altair_chart(top, use_container_width=True)
     st.altair_chart(bottom, use_container_width=True)
